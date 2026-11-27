@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "elytraswapper",
+  "version": "${version}",
+  "name": "Elytra Rocket Swapper",
+  "description": "Toggle with Y: swaps chestplate/elytra and fires rockets from anywhere in inventory with Space while gliding.",
+  "authors": ["You"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.elytraswapper.ElytraSwapperClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
