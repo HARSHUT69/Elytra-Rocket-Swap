@@ -13,10 +13,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.lwjgl.glfw.GLFW;
 
 public class ElytraSwapperClient implements ClientModInitializer {
 
@@ -31,7 +30,7 @@ public class ElytraSwapperClient implements ClientModInitializer {
         KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath("elytraswapper", "main"));
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.elytraswapper.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, category));
+                "key.elytraswapper.toggle", InputConstants.KEY_Y, category));
 
         ClientTickEvents.END_CLIENT_TICK.register(ElytraSwapperClient::tick);
     }
@@ -54,7 +53,7 @@ public class ElytraSwapperClient implements ClientModInitializer {
         boolean jump = mc.options.keyJump.isDown();
         boolean gliding = p.isFallFlying();
 
-        if (enabled && mc.screen == null && jump && !wasJumpDown && gliding && wasGliding) {
+        if (enabled && jump && !wasJumpDown && gliding && wasGliding) {
             launchRocket(mc, p);
         }
 
@@ -94,7 +93,7 @@ public class ElytraSwapperClient implements ClientModInitializer {
     }
 
     private static void msg(LocalPlayer p, String text, ChatFormatting color) {
-        p.displayClientMessage(Component.literal(text).withStyle(color), false);
+        p.sendSystemMessage(Component.literal(text).withStyle(color));
     }
 
     // ---------- item helpers ----------
@@ -149,9 +148,9 @@ public class ElytraSwapperClient implements ClientModInitializer {
     private static void swapChest(Minecraft mc, LocalPlayer p, int invIndex) {
         int id = p.inventoryMenu.containerId;
         int slot = menuSlot(invIndex);
-        mc.gameMode.handleInventoryMouseClick(id, slot, 0, ClickType.PICKUP, p);
-        mc.gameMode.handleInventoryMouseClick(id, 6, 0, ClickType.PICKUP, p);
-        mc.gameMode.handleInventoryMouseClick(id, slot, 0, ClickType.PICKUP, p);
+        mc.gameMode.handleContainerInput(id, slot, 0, ContainerInput.PICKUP, p);
+        mc.gameMode.handleContainerInput(id, 6, 0, ContainerInput.PICKUP, p);
+        mc.gameMode.handleContainerInput(id, slot, 0, ContainerInput.PICKUP, p);
     }
 
     private static void launchRocket(Minecraft mc, LocalPlayer p) {
@@ -172,8 +171,8 @@ public class ElytraSwapperClient implements ClientModInitializer {
         // rocket ko selected hotbar slot se swap -> use -> wapas swap
         int id = p.inventoryMenu.containerId;
         int slot = menuSlot(found);
-        mc.gameMode.handleInventoryMouseClick(id, slot, sel, ClickType.SWAP, p);
+        mc.gameMode.handleContainerInput(id, slot, sel, ContainerInput.SWAP, p);
         mc.gameMode.useItem(p, InteractionHand.MAIN_HAND);
-        mc.gameMode.handleInventoryMouseClick(id, slot, sel, ClickType.SWAP, p);
+        mc.gameMode.handleContainerInput(id, slot, sel, ContainerInput.SWAP, p);
     }
 }
