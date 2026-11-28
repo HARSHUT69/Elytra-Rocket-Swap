@@ -19,10 +19,24 @@ import net.minecraft.world.item.Items;
 
 public class ElytraSwapperClient implements ClientModInitializer {
 
+    // wind charge phenkte time kitna neeche dekhna zaroori hai (degrees, 90 = seedha neeche)
+    private static final float WIND_CHARGE_MIN_PITCH = 30.0f;
+    // wind charge ke baad kitni der tak glide ka wait kare (ticks, 20 tick = 1 second)
+    private static final int ARM_TIMEOUT = 100;
+    // itni der tak zameen par hone par bhi armed rahe (wind charge uda de uske liye)
+    private static final int ARM_GRACE = 10;
+    // hawa me space press kitni der tak yaad rakhe (ticks)
+    private static final int PRESS_BUFFER_TICKS = 20;
+
     private static KeyMapping toggleKey;
     private static boolean enabled = false;
     private static boolean wasJumpDown = false;
+    private static boolean wasUseDown = false;
     private static boolean wasGliding = false;
+    private static boolean armed = false;
+    private static int armedTicks = 0;
+    private static int airPresses = 0; // glide se pehle hawa me kitni baar space dabaya
+    private static int airAge = 0;
     private static int chestplateSlot = -1; // inventory index jahan chestplate rakhi gayi
 
     @Override
@@ -40,7 +54,12 @@ public class ElytraSwapperClient implements ClientModInitializer {
         if (p == null || mc.gameMode == null) {
             enabled = false;
             wasJumpDown = false;
+            wasUseDown = false;
             wasGliding = false;
+            armed = false;
+            armedTicks = 0;
+            airPresses = 0;
+            airAge = 0;
             chestplateSlot = -1;
             while (toggleKey.consumeClick()) { }
             return;
@@ -51,13 +70,66 @@ public class ElytraSwapperClient implements ClientModInitializer {
         }
 
         boolean jump = mc.options.keyJump.isDown();
+        boolean use = mc.options.keyUse.isDown();
         boolean gliding = p.isFallFlying();
+        boolean jumpEdge = jump && !wasJumpDown;
+        boolean glideStarted = gliding && !wasGliding;
 
-        if (enabled && jump && !wasJumpDown && gliding && wasGliding) {
+        // wind charge zameen ki taraf phenka -> armed
+        if (enabled && use && !wasUseDown && holdingWindCharge(p)
+                && p.getXRot() >= WIND_CHARGE_MIN_PITCH) {
+            armed = true;
+            armedTicks = 0;
+        }
+
+        if (armed) {
+            armedTicks++;
+            if (!enabled || armedTicks > ARM_TIMEOUT || (armedTicks > ARM_GRACE && p.onGround())) {
+                armed = false;
+            }
+        }
+
+        // armed hai aur abhi glide shuru hui -> ek rocket auto
+        boolean autoFired = false;
+        if (armed && glideStarted) {
             launchRocket(mc, p);
+            armed = false;
+            autoFired = true;
+        }
+
+        // space se rocket
+        if (enabled) {
+            if (gliding) {
+                if (glideStarted) {
+                    // glide shuru hone se pehle jo extra space dabe wo yahan fire honge
+                    int total = airPresses + (jumpEdge ? 1 : 0);
+                    if (!autoFired && total >= 2) {
+                        launchRocket(mc, p);
+                    }
+                } else if (jumpEdge) {
+                    launchRocket(mc, p);
+                }
+                airPresses = 0;
+                airAge = 0;
+            } else if (!p.onGround()) {
+                // hawa me, glide abhi nahi: space press yaad rakho (pehla press glide shuru karne wala hai)
+                if (jumpEdge) {
+                    airPresses++;
+                    airAge = 0;
+                } else if (++airAge > PRESS_BUFFER_TICKS) {
+                    airPresses = 0;
+                }
+            } else {
+                airPresses = 0;
+                airAge = 0;
+            }
+        } else {
+            airPresses = 0;
+            airAge = 0;
         }
 
         wasJumpDown = jump;
+        wasUseDown = use;
         wasGliding = gliding;
     }
 
@@ -79,6 +151,8 @@ public class ElytraSwapperClient implements ClientModInitializer {
             msg(p, "Elytra Swapper: ON", ChatFormatting.AQUA);
         } else {
             enabled = false;
+            armed = false;
+            airPresses = 0;
             if (wearingElytra(p)) {
                 int slot = findChestplate(p);
                 if (slot >= 0) {
@@ -97,6 +171,10 @@ public class ElytraSwapperClient implements ClientModInitializer {
     }
 
     // ---------- item helpers ----------
+    private static boolean holdingWindCharge(LocalPlayer p) {
+        return p.getMainHandItem().is(Items.WIND_CHARGE) || p.getOffhandItem().is(Items.WIND_CHARGE);
+    }
+
     private static boolean wearingElytra(LocalPlayer p) {
         return p.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA);
     }
